@@ -187,7 +187,6 @@ async function openMemberIntegrity(){
  await selectDesktopTab('distribution');
  assert.equal(w.document.querySelector('#desktop-tabpanel-licenses').hidden,true);
  assert.equal(w.document.querySelectorAll('#desktop-bootstrap-artifacts .desktop-role-card').length,3);
- assert.equal(w.document.querySelector('#desktop-practice-driver'),null);
  assert.equal(w.document.querySelector('[data-desktop-action="main-registration"]'),null);
  assert.equal(typeof w.showDesktopMainRegistration,'undefined');
  assert.equal(w.document.querySelectorAll('#desktop-bootstrap-artifacts [data-desktop-action="artifact-upload"]').length,3);

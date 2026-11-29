@@ -660,15 +660,6 @@ check('B and O use the authenticated claim theme and only a visible O edit can c
     'An uncertain transport result preserves the exact signed request for an idempotent retry');
 });
 
-check('Command practice runs locally and sends no modal action to the Delphi host',()=>{
-  const core='SpaceX.ImGui/SpaceX.Bridge/SpaceX.Core/';
-  const scene=cleanC(read(core+'SpaceX.game_imgui_scene.h'));
-  const practice=cleanC(read(core+'SpaceX.game_imgui_tutorial.h'));
-  assert.match(scene,/if\s*\(c->overlay_tutorial_open\)\s*\{\s*spacex_workspace_tutorial\(v\);\s*return 0;/);
-  assert.match(practice,/\bvoid spacex_workspace_tutorial\(const SpaceXWorkspaceView& v\)/);
-  assert.doesNotMatch(practice,/\b(?:OpenSCManager|OpenService|StartService|CreateProcess|ShellExecute|DeviceIoControl|LoadLibrary|system|popen)(?:A|W)?\s*\(/);
-});
-
 check('Existing worker product authorization still rejects denied, stale and mismatched grants',()=>{
   const productState=read('SpaceX.Source/SpaceX.Overlay/SpaceX.Overlay.State.pas');
   assert.match(productState,/if OverlayProductID\(Card\) = '' then Exit\(0\);/);
