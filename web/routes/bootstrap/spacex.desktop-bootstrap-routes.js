@@ -1,6 +1,5 @@
 'use strict';
 const bootstrap=require("../../../services/bootstrap/spacex.desktop-bootstrap");
-const practiceDriverReference=require('../../../services/bootstrap/spacex.desktop-practice-driver-reference');
 const {RequireAdmin,Json,ApiError}=require("../../http/spacex.api-context");
 const {UploadError}=require("../../../services/artifacts/spacex.desktop-pe-cache");
 let uploadPending=false;
@@ -63,19 +62,6 @@ async function Handle({method,pathname,url,body,req,res,session,desktopAuthoriza
  if(!pathname.startsWith('/api/desktop/bootstrap'))return false;
  if(!RequireAdmin(res,session))return true;
  const actor=String(session.role||'ADMIN')+':'+String(session.id||'');
- if(pathname===practiceDriverReference.PATH){
-  if(method!=='POST'){ApiError(res,405,'METHOD_NOT_ALLOWED');return true;}
-  if(!require('../../authentication/spacex.web-auth').ValidateCsrf(req,session)){ApiError(res,403,'CSRF_FAILED');return true;}
-  if(!require('../../../services/network/spacex.ha-coordinator').CanAcceptTraffic()){ApiError(res,409,'RELAY_STANDBY_READ_ONLY');return true;}
-  const guard=require('../../../services/authentication/spacex.desktop-admin-guard');
-  if(!guard.ConsumeSingleAuthorization(desktopAuthorization?.ticket,session,method,pathname,body)){
-   ApiError(res,428,'ADMIN_ACTION_REQUIRED');return true;
-  }
-  try{
-   Json(res,200,{ok:true,practiceDriverReference:practiceDriverReference.Save(body,actor)});
-  }catch(error){ApiError(res,error.desktopError?error.status:503,error.desktopError?error.message:'PRACTICE_DRIVER_REFERENCE_SAVE_FAILED');}
-  return true;
- }
  try{
   if(['GET','HEAD'].includes(method))require("../../../services/storage/spacex.desktop-operation-audit").RecordAccess('ADMIN_BOOTSTRAP_READ','ADMIN:'+session.id);
   if(await require("../security/spacex.desktop-security-center-routes").Handle({method,pathname,body,req,res,session,desktopAuthorization}))return true;

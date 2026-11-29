@@ -7,10 +7,9 @@ const singleAuthorizations=new WeakMap();
 const TTL=5*60000;
 const UI_DESIGN_PATH='/api/desktop/workspace/ui-design';
 const NHW_POLICY_PATH='/api/desktop/members/nhw-policy';
-const PRACTICE_DRIVER_REFERENCE_PATH=require('../bootstrap/spacex.desktop-practice-driver-reference').PATH;
 function SecurityCenterMutation(pathname){return /^\/api\/desktop\/bootstrap\/security-center\/(?:parser-tests|artifact-scan|respond)$/.test(pathname||'');}
 function IsMutation(pathname) {
-  if(pathname===NHW_POLICY_PATH||pathname===UI_DESIGN_PATH||pathname===PRACTICE_DRIVER_REFERENCE_PATH)return true;
+  if(pathname===NHW_POLICY_PATH||pathname===UI_DESIGN_PATH)return true;
   if(pathname==='/api/desktop/bootstrap/security-operations/web-reset')return true;
   if(pathname==='/api/desktop/bootstrap/security-operations/issued-a-keys')return true;
   if(/^\/api\/desktop\/bootstrap\/security-operations\/keyless-approvals\/[a-f0-9]{48}\/approve$/.test(pathname||''))return true;
@@ -49,7 +48,7 @@ function SingleOperatorPath(pathname) {
 // changing evidence used by live authorization and recovery always are.
 function AdditionalCritical(pathname){return /^\/api\/backups\/[^/]+\/restore$/.test(pathname||'') || /^\/api\/production\/(?:config\/apply|transport|update\/(?:policy|rollback))$/.test(pathname||'');}
 function CriticalMutation(pathname) {
-  if(pathname===NHW_POLICY_PATH||pathname===PRACTICE_DRIVER_REFERENCE_PATH)return true;
+  if(pathname===NHW_POLICY_PATH)return true;
   if(pathname==='/api/desktop/bootstrap/security-operations/web-reset')return true;
   if(pathname==='/api/desktop/bootstrap/security-operations/issued-a-keys')return true;
   if(/^\/api\/desktop\/bootstrap\/security-operations\/keyless-approvals\/[a-f0-9]{48}\/approve$/.test(pathname||''))return true;
@@ -111,8 +110,6 @@ function ConsumeSingleAuthorization(ticket,session,method,path,body){
 function Summary(path,body){
   // No raw request / PE bytes or private key material in an approval ticket.
   const out={path};
-  if(path===PRACTICE_DRIVER_REFERENCE_PATH&&typeof body?.sha256==='string'&&/^[0-9a-f]{64}$/i.test(body.sha256))
-    out.sha256=body.sha256.toLowerCase();
   for(const k of ['action','alertId','seed','iterations','id','machineId','expectedGeneration','manifestId','credentialId','requestId','expectedEpoch','reasonCode','reason','note','profile','expectedActivationRevision','aSha512','bSha512','oSha512','targetHash','expectedRevision','expectedPolicyRevision','expectedOperationsRevision','component','version','sha512','aId','bId','oId','artifactId','keyId','state','mode','enforceLegacy','requireReadonlyApi','dynamicCode','requireCfg','requireReleaseSignature','deviceSignalsRequested','minVersionA','minVersionB','minVersionO','requireBuildContract','requireTestEvidence'])if(['string','number','boolean'].includes(typeof body?.[k]))out[k]=body[k];
   if(SecurityCenterMutation(path)&&Array.isArray(body?.artifactIds))out.artifactIds=body.artifactIds.filter(x=>typeof x==='string'&&/^[A-F0-9]{24}$/.test(x)).slice(0,3);
   if(Array.isArray(body?.trustedReleaseKeys))out.trustedSignerKeyIds=body.trustedReleaseKeys.map(x=>x.keyId).slice(0,8);
@@ -154,7 +151,7 @@ function Authorize(session,method,path,body,ticketId,enrollmentToken='',actionId
     catch(e){return{ok:false,status:e.desktopError?e.status:503,reason:e.desktopError?e.message:'SECURITY_ACTIVATION_CHECK_FAILED'};}
   }
   if(SingleOperatorPath(path))return {ok:true,mode:'SINGLE_ADMIN',
-    ...((path===NHW_POLICY_PATH||path===PRACTICE_DRIVER_REFERENCE_PATH||path==='/api/desktop/bootstrap/security-operations/enable-all'||path==='/api/desktop/bootstrap/security-operations/registration-reset'||path==='/api/desktop/bootstrap/security-operations/web-reset'||SecurityCenterMutation(path))?{ticket:SinglePermit(session,method,path,body)}:{})};
+    ...((path===NHW_POLICY_PATH||path==='/api/desktop/bootstrap/security-operations/enable-all'||path==='/api/desktop/bootstrap/security-operations/registration-reset'||path==='/api/desktop/bootstrap/security-operations/web-reset'||SecurityCenterMutation(path))?{ticket:SinglePermit(session,method,path,body)}:{})};
   if(path==='/api/production/dual-policy'&&body?.required===true){
     if(!Identity(session))return{ok:false,status:428,reason:'SECURITY_ADMIN_IDENTITY_REQUIRED'};
     if(new Set(Object.entries(Identities()||{}).filter(([id,principal])=>ProvisionedCredential(id,principal)).map(([,principal])=>principal)).size<2)return{ok:false,status:409,reason:'SECURITY_SECOND_OPERATOR_REQUIRED'};

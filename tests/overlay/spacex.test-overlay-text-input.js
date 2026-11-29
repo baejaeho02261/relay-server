@@ -43,26 +43,20 @@ test('O forwards the vertical wheel and limits character input to command practi
   assert.doesNotMatch(renderer,/ImmGetCompositionString|SetWindowsHook|GetAsyncKeyState|GetKeyboardState/);
 });
 
-test('Command practice admits only three fixed host actions and a separate local preview',()=>{
+test('Command practice accepts a fixed set of commands entirely within O',()=>{
   const scene=read('SpaceX.ImGui/SpaceX.Bridge/SpaceX.Core/SpaceX.game_imgui_scene.h');
   const tutorial=read('SpaceX.ImGui/SpaceX.Bridge/SpaceX.Core/SpaceX.game_imgui_tutorial.h');
   const workspace=section(scene,'static int spacex_overlay_workspace(','static int32_t spacex_scene_frame(');
-  assert.match(workspace,/if\(c->overlay_tutorial_open\)return spacex_workspace_tutorial\(v,driver_state,driver_error,\s*\(flags&SpaceXTutorialDriverGeneration\)!=0\);/);
-  assert.match(workspace,/if\(tutorial_opened\)\{\s*spacex_workspace_open_tutorial\(c\);\s*spacex_workspace_tutorial\(v,SpaceXTutorialDriverNoResult,0,false\);\s*return 0;\s*\}/);
+  assert.match(workspace,/if\(c->overlay_tutorial_open\)\{\s*spacex_workspace_tutorial\(v\);\s*return 0;\s*\}/);
+  assert.match(workspace,/if\(tutorial_opened\)\{\s*spacex_workspace_open_tutorial\(c\);\s*spacex_workspace_tutorial\(v\);\s*return 0;\s*\}/);
   assert.match(tutorial,/license_hit_reset\(c,SpaceXOverlayDismissHit\)/);
-  assert.match(tutorial,/strcmp\(command,"-map"\)==0\)\s*c->overlay_tutorial_elapsed=ImGui::GetIO\(\).DeltaTime;/);
-  assert.match(tutorial,/strcmp\(command,"help"\)==0/);
-  assert.match(tutorial,/"UI simulation"/);
-  const action=section(tutorial,'static int spacex_workspace_driver_action(','static void spacex_workspace_clear_tutorial(');
-  assert.match(action,/strcmp\(command,"status"\)==0\)return SpaceXTutorialDriverStatusAction;/);
-  assert.match(action,/strcmp\(command,"load"\)==0\)return SpaceXTutorialDriverLoadAction;/);
-  assert.match(action,/strcmp\(command,"unload"\)==0\)return SpaceXTutorialDriverUnloadAction;/);
-  assert.match(action,/return 0;/);
-  assert.match(tutorial,/Waiting for Windows/);
-  assert.match(tutorial,/overlay_tutorial_driver_generation==driver_generation/);
-  assert.match(tutorial,/overlay_tutorial_driver_generation=!driver_generation/);
-  assert.match(scene,/if\(workspace&&driver_state==SpaceXTutorialDriverError\)\{\s*driver_error=static_cast<uint32_t>\(phase\);\s*phase=0;/);
-  assert.match(scene,/phase!=0\|\|driver_state>SpaceXTutorialDriverAccepted/);
+  assert.match(tutorial,/case SpaceXPracticeMap: c->overlay_tutorial_elapsed=ImGui::GetIO\(\).DeltaTime;/);
+  assert.match(tutorial,/"Local simulation"/);
+  const parser=section(tutorial,'static SpaceXPracticeCommand spacex_workspace_practice_command(',
+    'static void spacex_workspace_clear_tutorial(');
+  assert.deepEqual([...parser.matchAll(/if\(matches\("([^"]+)"\)\)/g)].map(match=>match[1]),
+    ['help','status','-map','exit']);
+  assert.match(scene,/workspace&&\(phase!=0\|\|/);
   assert.doesNotMatch(tutorial,/CreateProcess|LoadLibrary|ShellExecute|DeviceIoControl|system\(|exec\(|Clipboard|SpaceXOverlayUsageAction/);
 });
 

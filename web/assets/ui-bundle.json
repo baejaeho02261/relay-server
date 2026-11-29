@@ -1,10 +1,10 @@
 {
   "webAdminVersion": "5.0.2",
-  "uiRevision": "spacex-v58-driver-reference",
+  "uiRevision": "spacex-v59-command-practice",
   "files": {
-    "index.html": "d335a15d46fc86bf38ec01bb9fa605537e8adc788ef181a377722ebac826d8e1",
+    "index.html": "38c91e48fe09b18ec80bc1f1e70e5164148f655031c783a5295150f46ea033cc",
     "styles/admin.css": "27dc1283e35b2d3549c7d4067c1ea09e7efaf3412ff4c521e80a21c90f52bc6b",
-    "styles/spacex.css": "7d165ee3aee9e900d286a4803cc5555195b3ce40e03a07bc7b55e38b072f7452",
+    "styles/spacex.css": "1eed3b10bd4ace8505348fcf980652218b9df4ebaf089d9dbf23342f8bafff16",
     "styles/admin-ui-design.css": "5f9795d79cb4d3251e5720fe59bca212be223b8e963f50ba0da7ec2e8fcda7eb",
     "styles/admin-theme.css": "e7e9de4a5b62b257211c445bc2a3a22ec3857709b1cab4f66913ac210534cd78",
     "styles/admin-appearance.css": "0691891e2d7df6b4eee2432feaad27b354849af373fffd5144fa0b5f6bec8ab1",
@@ -16,7 +16,7 @@
     "scripts/interface/spacex.admin-controls.js": "c2425b2f3808f940c3a78244c9631ab3b2065ae5a168d2aeca8f094a3d972986",
     "styles/admin-navigation.css": "f98fb7c62ac5db673ddf8b446a62e1d6ce25e438a13f6e4e8975c123241cc843",
     "scripts/interface/spacex.admin-i18n.js": "f1c8e482ab6449d39a751aa3ac049d2d1d0d414e5c40476fabd757155c3fa99c",
-    "scripts/application/spacex.admin.js": "59ebcac49548b4773750f45f624e2f93112393adc8053475eeb1d33041064dd4",
+    "scripts/application/spacex.admin.js": "ae1e5fe38dd68433710733e7fa332b6fe8f1f245a18260eff45d0c664e6baa7f",
     "scripts/interface/spacex.admin-navigation.js": "3527efd6f8cb9357d09f4cbe29be0ac02dab741f575f9c07c071923f97e6973c",
     "scripts/pages/spacex.admin-pages-monitoring.js": "6d7712536268213fc45fa4a4c21ff61a473290308285f57c28074c4f77fc8758",
     "scripts/application/spacex.admin-terminal.js": "796f769653da32d79adad017a7a9f9f36a01daa6b5e1816e1da73669b2acd1aa",
@@ -55,7 +55,7 @@
     "fonts/spacemono-OFL.txt": "8e4ee42b2553e1e01504e61cb0d46d148cd8c9e5eacaa3622a7df2d4f2955b9f",
     "manifest.json": "abc2923d37ea4107d7e359628a66eb0f5b45945024ac370ce4a767e5a76f3854",
     "scripts/interface/spacex.admin-palette.js": "7a595bd4b8b988ee7dc9107583eb5580c53c8309ae7f3eb390c722373119ea64",
-    "scripts/desktop/spacex.admin-desktop-licenses.js": "1f280f2c4436300ec54d5c21ce7b3e47f8682aba0eb22886e0edd3862f331bcd",
+    "scripts/desktop/spacex.admin-desktop-licenses.js": "0ca16e0813eeb0e71c5542ef24708e71a710fd1581685e8a4ea9c49d616d00a0",
     "scripts/desktop/spacex.admin-ui-design.js": "dd4abe53ef3ba13ff6df4a0a61209e0323a57533c238cf0b9d41b0e1693cdc90",
     "scripts/desktop/spacex.admin-desktop-members.js": "872e90caa4550b4b1b989a4162fed7076bf28f62a3dfc936526ba06048e732f2",
     "scripts/desktop/spacex.admin-desktop-security-center.js": "f928ffb6ca671d0bd5bd7e5309d25e6cf9af354eea31fa1f6b4de8ddaadf9fd4",
@@ -66,8 +66,8 @@
     "styles/admin-desktop.css": "fd4e34fd6c503ed391768a2e6b0027e7b30e473de4f3610ea7edd7a81148905c",
     "styles/admin-members.css": "a0d7d1292da3955498d52c13c09d04c1011172313aa14a8568f0eb617f30bb7e",
     "scripts/pages/spacex.admin-pages-production.js": "9c989ddea42de0ec049027c4dcd42ecf5fd0c48422cb8157313bf1b5515e4967",
-    "spacex.service-worker.js": "733c7018004c978663d565b3f9b474c29ccd74607b1673e4426899180073b8ba",
-    "ui-refresh.html": "284e133a5e0d1f0dc2ed2606b1ec63160d97f8e84efb398b42bf3165368c171e",
+    "spacex.service-worker.js": "29b9bbe434d4d3a542d97559a813738de2c81ffd6d207920cdbbbaa5115f26dc",
+    "ui-refresh.html": "0c59b5ddc781ccb5051867c9c753eb992a4ffaac1b50be054a5f9b08c88d454a",
     "scripts/application/spacex.ui-refresh.js": "7da27422647e367157854bc3f96c18e532a13a2d644f8c49750158f37f14f226"
   }
 }
