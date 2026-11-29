@@ -17,24 +17,43 @@ function section(source,startMarker,endMarker){
   return source.slice(start,end);
 }
 
-test('The passive O host neither enables a native editor nor invokes legacy text callbacks',()=>{
-  assert.doesNotMatch(renderer,/ImGuiTextInput|SyncTextInput|NotifyTextInput|FTextInputActive|FOnTextInput/);
+test('The O host uses no persistent editor or legacy text callbacks',()=>{
+  assert.doesNotMatch(renderer,/ImGuiTextInput(?!Utf16)|SyncTextInput|NotifyTextInput|FTextInputActive|FOnTextInput/);
   assert.match(bridge,/SpaceXTextInput\* text_input/);
   const create=section(bridge,'static int32_t game_create(','extern "C" int32_t GAME_IMGUI_CALL game_imgui_create(');
   assert(!create.includes('sizeof(SpaceXTextInput)'),'display-only creation must not allocate input state');
 });
 
-test('O forwards only the vertical wheel inside its authorized surface and consumes text/IME messages',()=>{
+test('O forwards the vertical wheel and limits character input to the simulation',()=>{
   const handler=section(renderer,'function TOverlayWindow.Handle(','function TOverlayWindow.AuthorityValid:');
-  const wheel=section(handler,'    WM_MOUSEWHEEL:\n','    WM_MOUSEHWHEEL, WM_CHAR,');
+  const wheel=section(handler,'    WM_MOUSEWHEEL:\n','    WM_CHAR:\n');
   assert.match(wheel,/FSessionPaused or FMinimized or FDragging or\s*not FWindowShown or not AuthorityValid/);
   assert.match(wheel,/if SurfaceHit\(X, Y\) then\s*begin\s*ImGuiMousePos\(FContext, X, Y\);\s*ImGuiMouseWheel\(FContext, 0, SmallInt\(HIWORD\(WParam\)\) \/ WHEEL_DELTA\);/);
-  assert.match(handler,/WM_MOUSEHWHEEL, WM_CHAR,\s*WM_IME_STARTCOMPOSITION, WM_IME_COMPOSITION,\s*WM_IME_ENDCOMPOSITION, WM_IME_CHAR: Exit\(0\);/);
+  assert.match(handler,/WM_CHAR:\n\s*begin\s*if \(FContext <> nil\) and FWindowShown and not FMinimized and\s*not FSessionPaused and AuthorityValid then\s*ImGuiTextInputUtf16\(FContext, Cardinal\(WParam\)\);\s*Exit;/);
+  assert.match(handler,/WM_MOUSEHWHEEL, WM_IME_STARTCOMPOSITION, WM_IME_COMPOSITION,\s*WM_IME_ENDCOMPOSITION, WM_IME_CHAR: Exit\(0\);/);
+  const utf16=section(bridge,'extern "C" int32_t GAME_IMGUI_CALL game_imgui_text_input_utf16_v1(',
+    'extern "C" int32_t GAME_IMGUI_CALL game_imgui_text_input_read_v1(');
+  assert.match(utf16,/if\(c&&c->overlay_tutorial_open\)/);
+  assert.match(utf16,/!c->input_focused\|\|c->overlay_tutorial_elapsed>0.f\|\|!game_input_ready\(c\)/);
+  assert.match(utf16,/unit>=32&&unit<=126&&length<sizeof\(c->overlay_tutorial_input\)-1/);
   assert.match(handler,/WM_KEYDOWN:\s*begin\s*if FSessionPaused or not AuthorityValid then Exit;\s*if WParam = VK_ESCAPE then/);
   assert.match(handler,/if ThemePickerOpen then ImGuiKey\(FContext, VK_ESCAPE, True\)\s*else RequestUserClose;/);
   assert.match(handler,/VK_TAB, VK_RETURN, VK_SPACE, VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_SHIFT:\s*ImGuiKey\(FContext, Integer\(WParam\), True\);/);
   assert.match(handler,/WM_KEYUP:[\s\S]*?VK_ESCAPE, VK_TAB, VK_RETURN, VK_SPACE, VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_SHIFT:\s*ImGuiKey\(FContext, Integer\(WParam\), False\);/);
   assert.doesNotMatch(renderer,/ImmGetCompositionString|SetWindowsHook|GetAsyncKeyState|GetKeyboardState/);
+});
+
+test('The command practice screen is modal and advances only a local preview',()=>{
+  const scene=read('SpaceX.ImGui/SpaceX.Bridge/SpaceX.Core/SpaceX.game_imgui_scene.h');
+  const tutorial=read('SpaceX.ImGui/SpaceX.Bridge/SpaceX.Core/SpaceX.game_imgui_tutorial.h');
+  const workspace=section(scene,'static int spacex_overlay_workspace(','static int32_t spacex_scene_frame(');
+  assert.match(workspace,/if\(c->overlay_tutorial_open\)\{\s*spacex_workspace_tutorial\(v\);\s*return 0;\s*\}/);
+  assert.match(workspace,/if\(tutorial_opened\)\{\s*spacex_workspace_open_tutorial\(c\);\s*spacex_workspace_tutorial\(v\);\s*return 0;\s*\}/);
+  assert.match(tutorial,/license_hit_reset\(c,SpaceXOverlayDismissHit\)/);
+  assert.match(tutorial,/strcmp\(command,"-map"\)==0\)\s*c->overlay_tutorial_elapsed=ImGui::GetIO\(\).DeltaTime;/);
+  assert.match(tutorial,/strcmp\(command,"help"\)==0/);
+  assert.match(tutorial,/"UI simulation"/);
+  assert.doesNotMatch(tutorial,/CreateProcess|LoadLibrary|ShellExecute|DeviceIoControl|system\(|exec\(|Clipboard|SpaceXOverlayUsageAction/);
 });
 
 test('Focus loss retires owned input and the explicit native editor still wipes its backing storage',()=>{
