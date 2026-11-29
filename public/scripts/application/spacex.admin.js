@@ -24,7 +24,7 @@ const notificationBadge = document.getElementById('notification-badge');
 const navFilter = document.getElementById('nav-filter');
 const installPwaBtn = document.getElementById('install-pwa-btn');
 const webVersionLabel = document.getElementById('web-version-label');
-const WEB_UI_REVISION = 'spacex-v55-black-hole';
+const WEB_UI_REVISION = 'spacex-v58-driver-reference';
 const menuToggle = document.getElementById('menu-toggle');
 function closeMobileMenu() {
   app.classList.remove('menu-open');
@@ -198,6 +198,8 @@ function readableApiError(code) {
   if (['ADMIN_ACTION_CHANGED','ADMIN_ACTION_POLICY_CHANGED'].includes(code)) return '승인 후 요청 내용이나 서버 정책이 변경되었습니다. 최신 상태에서 다시 확인하세요.';
   if (code === 'ADMIN_ACTION_CAPACITY') return '완료하지 않은 승인 요청이 많습니다. 기존 확인을 끝내거나 만료 후 다시 시도하세요.';
   if (code === 'ADMIN_REAUTH_REQUIRED') return '최근 인증이 필요합니다. 다시 로그인하거나 재인증 후 시도하세요.';
+  if (code === 'PRACTICE_DRIVER_REFERENCE_INVALID') return 'SHA-256을 16진수 64자리로 입력해주세요.';
+  if (code === 'PRACTICE_DRIVER_REFERENCE_CONFLICT') return '기준 SHA-256이 변경됐습니다. 목록을 새로고침한 뒤 다시 시도하세요.';
   if (code === 'ADMIN_SESSION_CAPACITY') return '관리자 세션 한도에 도달했습니다. 사용하지 않는 세션을 해제한 뒤 시도하세요.';
   if (code === 'REAUTH_FAILED') return '재인증에 실패했습니다. 관리자 인증정보를 확인하세요.';
   if (code === 'ADMIN_HTTPS_REQUIRED') return 'HTTPS 연결과 서버의 신뢰 프록시 설정을 확인하세요.';

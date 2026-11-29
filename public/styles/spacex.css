@@ -93,8 +93,8 @@
 
 /* The opening scene has its own Pure Black palette, independent of the dashboard. */
 :root {
-  --space-pointer: url('/icons/space-pointer.png?v=5.0.2-spacex-v55-black-hole') 4 4, auto;
-  --space-action: url('/icons/space-action.png?v=5.0.2-spacex-v55-black-hole') 4 4, pointer;
+  --space-pointer: url('/icons/space-pointer.png?v=5.0.2-spacex-v58-driver-reference') 4 4, auto;
+  --space-action: url('/icons/space-action.png?v=5.0.2-spacex-v58-driver-reference') 4 4, pointer;
 }
 body:has(#login-screen:not(.hidden)) > .skip-link { display: none; }
 #login-screen {

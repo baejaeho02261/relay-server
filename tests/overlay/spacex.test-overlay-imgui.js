@@ -675,6 +675,9 @@ check('The practice service validates the local registration and pinned image be
   const practice=read('SpaceX.Source/SpaceX.Overlay/SpaceX.Overlay.PracticeDriver.pas');
   assert.match(practice,/PracticeServiceName = 'SpaceXPractice';/);
   assert.match(practice,/PracticePinValue = 'ExpectedSha256';/);
+  assert.match(practice,/CompareStringOrdinal\(PWideChar\(Left\), Length\(Left\), PWideChar\(Right\), Length\(Right\), DWORD\(1\)\) = CSTR_EQUAL/);
+  assert.match(practice,/\{\$PUSHOPT\}\s*\{\$WARN SYMBOL_PLATFORM OFF\}\s*Count := GetFinalPathNameByHandleW\([^;]+;\s*\{\$POPOPT\}/);
+  assert.match(practice,/\{\$PUSHOPT\}\s*\{\$WARN SYMBOL_PLATFORM OFF\}\s*FileHandle := CreateFileW\([^;]+FILE_FLAG_OPEN_REPARSE_POINT[^;]+;\s*\{\$POPOPT\}/);
   assert.match(practice,/Config\^\.dwServiceType <> SERVICE_KERNEL_DRIVER/);
   assert.match(practice,/Config\^\.dwStartType <> SERVICE_DEMAND_START/);
   assert.match(practice,/Kind <> REG_BINARY\) or \(Bytes <> SizeOf\(Pin\)/);

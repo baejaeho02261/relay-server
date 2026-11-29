@@ -21,6 +21,7 @@ const vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));
 const dom=new JSDOM(html.replace(/<script[^>]*>[\s\S]*?<\/script>/g,'').replace(/<link[^>]*>/g,''),{url:'https://fixture.invalid/?view=desktop-licenses',runScripts:'outside-only',virtualConsole:vc,pretendToBeVisual:true});
 const eventSources=[],intervals=new Map();
 const w=dom.window;
+Object.defineProperty(w.crypto,'subtle',{value:crypto.webcrypto.subtle});
 // This fixture exercises the admin DOM in a browser without a drawing context.
 w.document.querySelector('#login-space').getContext=()=>null;
 const nativeSetInterval=w.setInterval.bind(w),nativeClearInterval=w.clearInterval.bind(w);
@@ -31,6 +32,7 @@ let downloadedBlob=null,downloadedName='';w.Blob=Blob;
 w.HTMLAnchorElement.prototype.click=function(){downloadedName=this.download;};
 w.URL.createObjectURL=blob=>{downloadedBlob=blob;return 'blob:fixture';};w.URL.revokeObjectURL=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};
 let copied='',issueFail=false,revokeFail=false,launcherFail=false,uploadFail=false;
+let practiceDriverReference=null;
 const launcherName='a1b2c3d4'.repeat(4)+'.exe';let downloadHeaderName=launcherName;
 const candidates=[],artifacts={A:null,B:null},bootstrapSessions=[{id:'DS_test',flowId:'FLOW_test',launcherId:'DA_test',status:'CLAIMED',deviceId:'PC_fingerprint',version:'1.0.0',createdAt:now-4000,expiresAt:now+300000,licenseId:'DL_000',licenseStatus:'USED',licenseLastVerifiedAt:now-1000}],launchers=[];
 let securityPolicy={version:1,revision:0,mode:'enforce',enforceLegacy:false,freshnessMs:45000,challengeMs:15000,requireReadonlyApi:true,dynamicCode:'observe',requireCfg:false,minVersionA:'0',minVersionB:'0',requireReleaseSignature:false,trustedReleaseKeys:[],revokedSha512:[]};
@@ -74,7 +76,13 @@ w.fetch=async(url,options={})=>{
  else if(url==='/api/desktop/bootstrap/security-operations/activate'){
    assert.equal(method,'POST');assert.equal(options.headers['X-CSRF-Token'],'DOM_CSRF');assert.equal(body.expectedRevision,securityOps.revision);assert.equal(body.expectedPolicyRevision,securityPolicy.revision);artifacts.A=candidates.find(x=>x.id===body.aId);artifacts.B=candidates.find(x=>x.id===body.bId);assert.ok(artifacts.A&&artifacts.B);securityOps.revision++;data={ok:true};
  }
- else if(url==='/api/desktop/bootstrap')data={ok:true,bootstrap:{artifacts:{...artifacts},launchers:[...launchers],sessions:bootstrapSessions.map(row=>({...row})),limits:{maxArtifactBytes:67108864},serverTime:now}};
+ else if(url==='/api/desktop/bootstrap')data={ok:true,bootstrap:{artifacts:{...artifacts},launchers:[...launchers],sessions:bootstrapSessions.map(row=>({...row})),practiceDriverReference,limits:{maxArtifactBytes:67108864},serverTime:now}};
+ else if(url==='/api/desktop/bootstrap/practice-driver-reference'){
+   assert.equal(method,'POST');assert.equal(options.headers['X-CSRF-Token'],'DOM_CSRF');assert.equal(options.credentials,'same-origin');
+   assert.deepEqual(Object.keys(body).sort(),['expectedRevision','sha256']);assert.match(body.sha256,/^[a-f0-9]{64}$/);
+   assert.equal(body.expectedRevision,practiceDriverReference?.revision||0);
+   practiceDriverReference={sha256:body.sha256,revision:body.expectedRevision+1,updatedAt:now};data={ok:true,practiceDriverReference};
+ }
  else if(url.startsWith('/api/desktop/bootstrap/artifacts?')){
    assert.equal(method,'POST');assert.ok(body instanceof w.File);assert.equal(options.headers['Content-Type'],'application/octet-stream');assert.equal(options.credentials,'same-origin');
    if(uploadFail){uploadFail=false;throw new TypeError('upload interrupted');}
@@ -187,6 +195,52 @@ async function openMemberIntegrity(){
  await selectDesktopTab('distribution');
  assert.equal(w.document.querySelector('#desktop-tabpanel-licenses').hidden,true);
  assert.equal(w.document.querySelectorAll('#desktop-bootstrap-artifacts .desktop-role-card').length,3);
+ const practiceCard=w.document.querySelector('#desktop-practice-driver');
+ assert.equal(practiceCard.previousElementSibling.dataset.desktopKey,'distribution-active-artifacts');
+ assert.match(practiceCard.textContent,/SpaceXPractice\.sys/);
+ assert.match(practiceCard.textContent,/기준 미등록/);
+ const demoDriver=Buffer.from('Fixture bytes for SHA-256 comparison.');
+ const demoSha256=crypto.createHash('sha256').update(demoDriver).digest('hex');
+ const openPracticeModal=async(action,input)=>{
+   w.document.querySelector(`[data-desktop-action="practice-driver-${action}"]`).click();
+   await waitFor(()=>shown(input)&&!modalClosed(),'practice driver '+action);
+   return w.document.querySelector(input);
+ };
+ const comparisonStatus=()=>w.document.querySelector('#desktop-practice-driver-compare-status').textContent;
+ const compareFile=async(input,name,bytes,status)=>{
+   const file=new w.File([bytes],name);
+   Object.defineProperty(file,'arrayBuffer',{value:async()=>bytes});
+   Object.defineProperty(input,'files',{value:[file],configurable:true});
+   input.dispatchEvent(new w.Event('change'));
+   w.document.querySelector('#modal-confirm').click();
+   await waitFor(()=>comparisonStatus()===status,'practice driver '+status);
+ };
+ const beforeUnregisteredComparison=requests.length;
+ const unregisteredFile=await openPracticeModal('compare','#desktop-practice-driver-file');
+ await compareFile(unregisteredFile,'SpaceXPractice.sys',demoDriver,'비교 기준 미등록');
+ assert.match(w.document.querySelector('#desktop-practice-driver-computed').textContent,new RegExp(demoSha256));
+ assert.equal(requests.length,beforeUnregisteredComparison,'file and computed digest stay in browser');
+ w.document.querySelector('#modal-cancel').click();await waitFor(()=>modalClosed()&&actionIdle(),'practice comparison closed');
+
+ const digestField=await openPracticeModal('reference','#desktop-practice-driver-sha256');
+ digestField.value='xyz';const beforeInvalidReference=requests.length;
+ w.document.querySelector('#modal-confirm').click();
+ assert.match(w.document.querySelector('#desktop-practice-driver-reference-status').textContent,/64자리/);
+ assert.equal(requests.length,beforeInvalidReference);
+ digestField.value=demoSha256.toUpperCase();
+ await closeModal();
+ assert.equal(practiceDriverReference.sha256,demoSha256);
+ assert.match(w.document.querySelector('#desktop-practice-driver').textContent,/기준 등록됨/);
+ assert.match(w.document.querySelector('#desktop-practice-driver').textContent,new RegExp(demoSha256));
+ const beforeComparisons=requests.length;
+ const localFile=await openPracticeModal('compare','#desktop-practice-driver-file');
+ await compareFile(localFile,'SpaceXPractice.sys',demoDriver,'SHA-256 일치');
+ await compareFile(localFile,'SpaceXPractice.sys',Buffer.from('Different fixture bytes.'),'SHA-256 불일치');
+ await compareFile(localFile,'Other.sys',demoDriver,'비어 있지 않은 4 MiB 이하의 SpaceXPractice.sys 파일을 선택해주세요.');
+ assert.equal(w.document.querySelector('#desktop-practice-driver-computed').hidden,true);
+ assert.equal(requests.length,beforeComparisons,'comparison sends no file or digest request');
+ w.document.querySelector('#modal-cancel').click();await waitFor(()=>modalClosed()&&actionIdle(),'practice comparison closed');
+ console.log('PASS DOM model: SpaceXPractice reference saved separately, local SHA-256 comparisons fully offline');
  assert.equal(w.document.querySelector('[data-desktop-action="main-registration"]'),null);
  assert.equal(typeof w.showDesktopMainRegistration,'undefined');
  assert.equal(w.document.querySelectorAll('#desktop-bootstrap-artifacts [data-desktop-action="artifact-upload"]').length,3);

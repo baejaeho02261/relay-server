@@ -368,6 +368,22 @@ function desktopBootstrapStatus(status) {
 function desktopMatchRecordButton(kind,id) {
   return id ? `<button type="button" data-member-action="record-match" data-member-kind="${kind}" data-member-target="${esc(id)}">1대1 매칭</button>` : '';
 }
+const desktopPracticeDriverName = 'SpaceXPractice.sys';
+const desktopPracticeDriverMaxBytes = 4 * 1024 * 1024;
+const desktopPracticeDriverSha256 = /^[a-f0-9]{64}$/;
+function desktopPracticeDriverReference(data) {
+  const reference = data?.practiceDriverReference;
+  return reference && typeof reference.sha256 === 'string' && desktopPracticeDriverSha256.test(reference.sha256) &&
+    Number.isSafeInteger(reference.revision) && reference.revision > 0 ? reference : null;
+}
+function desktopPracticeDriverMarkup(data) {
+  const reference = desktopPracticeDriverReference(data);
+  return `<section id="desktop-practice-driver" class="section-card" aria-labelledby="desktop-practice-driver-title" data-desktop-key="distribution-practice-driver">
+    <div class="section-head"><div><h3 id="desktop-practice-driver-title">${desktopPracticeDriverName}</h3><p class="small-note">실습 드라이버 · SHA-256 기준을 등록하고 선택한 파일과 비교합니다.</p></div><span class="desktop-status ${reference?'desktop-status-used':'desktop-status-expired'}">${reference?'기준 등록됨':'기준 미등록'}</span></div>
+    ${reference?`<dl class="kv"><dt>기준 SHA-256</dt><dd class="code desktop-wrap">${esc(reference.sha256)}</dd><dt>등록 시각</dt><dd>${desktopDate(reference.updatedAt)}</dd></dl>`:''}
+    <div class="actions"><button type="button" data-desktop-action="practice-driver-reference">${reference?'기준 SHA-256 변경':'기준 SHA-256 등록'}</button><button type="button" data-desktop-action="practice-driver-compare">로컬 파일 확인</button></div>
+  </section>`;
+}
 function desktopBootstrapMarkup(data) {
   const artifacts=data.artifacts||{},sessions=Array.isArray(data.sessions)?data.sessions:[],launchers=Array.isArray(data.launchers)?data.launchers:[];
   const ready=!!artifacts.A&&!!artifacts.B;
@@ -380,6 +396,7 @@ function desktopBootstrapMarkup(data) {
       const artifact=artifacts[component],role=roles[component];
       return `<article class="desktop-role-card" role="listitem" data-desktop-key="artifact-${component}"><div class="section-head"><span class="desktop-role-letter" aria-hidden="true">${component}</span><span class="desktop-status ${artifact?'desktop-status-used':'desktop-status-expired'}">${artifact?'운영 중':'아직 미게시'}</span></div><h3>${component} · ${role.name}</h3><p>${role.purpose}</p><div class="desktop-record-primary"><strong>${artifact?'v'+esc(artifact.version):'게시된 파일 없음'}</strong></div><p class="desktop-record-meta">${artifact?desktopDate(artifact.createdAt)+' · '+Number(artifact.size||0).toLocaleString()+' bytes':'역할에 맞는 파일을 후보로 등록하세요.'}</p>${component==='B'&&artifact?.backgroundVersion===1?'<p class="desktop-context-note">이전 자동 인증 B입니다. KEY 입력을 지원하는 B 후보를 게시하세요.</p>':''}<button type="button" data-desktop-action="artifact-upload" data-component="${component}">${artifact?'새 후보 등록':'후보 등록'}</button>${artifact?`<details class="desktop-artifact-details" data-desktop-key="artifact-digests-${component}"><summary>파일 식별 · 무결성</summary><dl class="kv"><dt>파일 ID</dt><dd class="code desktop-wrap">${esc(desktopDisplayId(artifact.id))}</dd><dt>SHA-512</dt><dd class="code desktop-wrap">${esc(artifact.sha512||'—')}</dd><dt>CRC64</dt><dd class="code desktop-wrap">${esc(artifact.crc64||'—')}</dd></dl></details>`:''}</article>`;
     }).join('')}</div></section>
+    ${desktopPracticeDriverMarkup(data)}
     <section class="section-card aurora-release-steps" data-desktop-key="distribution-timeline"><div class="section-head"><h3>배포 절차</h3></div>
     <ol class="desktop-stage-list" aria-label="배포 순서" data-desktop-key="distribution-workflow"><li class="desktop-stage-item"><span>01</span><div><strong>후보 준비</strong><p>운영 파일 카드에서 새 후보를 등록합니다.</p></div></li><li class="desktop-stage-item"><span>02</span><div><strong>보호 결과 연결</strong><p>변환한 최종 파일과 공개 승인 자료를 연결합니다.</p></div></li><li class="desktop-stage-item"><span>03</span><div><strong>검증 · 운영 게시</strong><p>A/B/O 조합을 확인한 뒤 게시합니다.</p></div></li><li class="desktop-stage-item"><span>04</span><div><strong>일회용 A 발급</strong><p>게시한 템플릿으로 사용자용 A를 발급합니다.</p></div></li></ol></section>
     <div class="desktop-panel-grid" data-desktop-key="distribution-next-actions"><section class="section-card"><div class="section-head"><div><h3>보호할 파일 준비</h3><p class="small-note">서버 정책 연결 또는 외부 보호 작업을 진행합니다.</p></div></div><button type="button" data-desktop-action="executable-protection">패킹 · 암호화 · 난독화</button></section><section class="section-card"><div class="section-head"><div><h3>최종 보호 결과 등록</h3><p class="small-note">같은 보호 작업에서 받은 A/B/O와 공개 승인 JSON을 선택합니다.</p></div></div><div class="actions"><button type="button" data-desktop-action="packed-release">보호 결과 등록</button><button type="button" data-desktop-action="security-operations">조합 검증 · 운영 게시</button></div></section></div>
@@ -390,6 +407,101 @@ function desktopBootstrapMarkup(data) {
       <div class="table-wrap"><table id="desktop-bootstrap-sessions" class="desktop-license-table"><thead><tr><th scope="col">실행 · PC</th><th scope="col">상태 · B 버전</th><th scope="col">연결된 라이선스</th><th scope="col">최근 인증</th><th scope="col">관리</th></tr></thead><tbody>${sessions.map(row=>`<tr data-desktop-key="session-${esc(row.id)}"><td><div class="desktop-cell"><strong class="code desktop-wrap">${esc(desktopDisplayId(row.flowId||row.id))}</strong><span class="desktop-record-meta desktop-wrap">${esc(row.deviceId||'PC 연결 대기')}</span><small>A ${esc(desktopDisplayId(row.launcherId)||'—')} · ${desktopDate(row.createdAt)}</small></div></td><td><div class="desktop-cell"><strong>${row.status==='CLAIMED'&&['USED','ACTIVE'].includes(row.licenseStatus)?'실행 중':desktopBootstrapStatus(row.status)}</strong><small>${row.version?'B v'+esc(row.version):'B 연결 대기'}</small>${row.codeIntegrityStatus==='REJECTED'?`<small class="desktop-machine-blocked">${row.reason==='INTEGRITY_CRC_COVERAGE_INCOMPLETE'?'필수 CRC 검사 범위 부족 · 실행 거부':'무결성 불일치 · 실행 거부'}</small>`:''}${row.reason?`<small>${esc(row.reason)}</small>`:''}</div></td><td><div class="desktop-cell"><span class="code">${esc(desktopDisplayId(row.licenseId)||'연결 전')}</span>${row.licenseStatus?desktopStatus(row.licenseStatus):'<span class="muted">라이선스 연결 대기</span>'}</div></td><td><div class="desktop-cell"><span>${desktopDate(row.licenseLastVerifiedAt||row.lastVerifiedAt)}</span><small>세션 만료 ${desktopDate(row.expiresAt)}</small></div></td><td><div class="actions">${desktopMatchRecordButton('FLOW',row.component==='O'?flowBySession.get(row.parentSessionId)?.flowId:row.flowId)}${['REVOKED','CLOSED','EXPIRED'].includes(row.status)?'':`<button type="button" class="danger" data-desktop-action="session-revoke" data-id="${esc(row.id)}">실행 폐기</button>`}</div></td></tr>`).join('')||'<tr><td colspan="5" class="empty">아직 실행 기록이 없습니다.</td></tr>'}</tbody></table></div>
     </details>
   </div>`;
+}
+async function showDesktopPracticeDriverReference() {
+  if(!roleIsAdmin()||!session)throw Error('관리자만 기준 SHA-256을 등록할 수 있습니다.');
+  const owner = session.csrf, reference = desktopPracticeDriverReference(desktopBootstrap);
+  const promise = openModal({title:'SpaceXPractice.sys 기준 SHA-256',message:'서명이 완료된 배포 파일의 SHA-256을 입력하세요. 서버에 저장하는 값은 64자리 해시입니다.',
+    html:'<label>기준 SHA-256<input id="desktop-practice-driver-sha256" maxlength="64" spellcheck="false" autocomplete="off"></label><p id="desktop-practice-driver-reference-status" role="status"></p>',confirmLabel:'기준 저장'});
+  const input = document.getElementById('desktop-practice-driver-sha256');
+  const status = document.getElementById('desktop-practice-driver-reference-status');
+  const finish = modalConfirm.onclick;
+  const active = () => session?.csrf === owner && document.getElementById(input.id) === input && !modalEl.classList.contains('hidden');
+  input.value = reference?.sha256 || '';
+  let saving = null, saved = false;
+  modalConfirm.onclick = () => {
+    if(saving||!active())return;
+    const sha256 = input.value.trim().toLowerCase();
+    if(!desktopPracticeDriverSha256.test(sha256)){
+      status.textContent = 'SHA-256을 16진수 64자리로 입력해주세요.';
+      input.focus();
+      return;
+    }
+    modalConfirm.disabled = true;
+    input.disabled = true;
+    status.textContent = '기준 SHA-256을 저장하는 중입니다.';
+    saving = api('/api/desktop/bootstrap/practice-driver-reference',{method:'POST',body:{sha256,expectedRevision:reference?.revision||0}})
+      .then(() => { saved = true; if(active())finish(); })
+      .catch(error => { if(active())status.textContent = error.message || '기준 SHA-256을 저장하지 못했습니다.'; })
+      .finally(() => {
+        saving = null;
+        if(active()){
+          input.disabled = false;
+          modalConfirm.disabled = false;
+        }
+      });
+  };
+  await promise;
+  if(saving)await saving;
+  if(document.getElementById(input.id) === input)modalBody.replaceChildren();
+  if(saved&&session?.csrf===owner){
+    toast('SpaceXPractice.sys 기준 SHA-256을 등록했습니다.');
+    desktopInvalidatePanels('bootstrap');
+    await renderCurrent();
+  }
+}
+async function showDesktopPracticeDriverComparison() {
+  if(!roleIsAdmin()||!session)throw Error('관리자만 실습 드라이버 파일을 확인할 수 있습니다.');
+  const owner = session.csrf, reference = desktopPracticeDriverReference(desktopBootstrap);
+  const promise = openModal({title:'SpaceXPractice.sys 로컬 파일 확인',message:'이 브라우저에서 선택한 파일의 SHA-256을 계산합니다. 커널 서명과 Windows 설치 여부는 별도로 확인하세요.',
+    html:`<label>로컬 파일 (.sys, 최대 4 MiB)<input id="desktop-practice-driver-file" type="file" accept=".sys"></label><dl class="kv"><dt>비교 기준 SHA-256</dt><dd class="code desktop-wrap">${reference?esc(reference.sha256):'미등록'}</dd></dl><p id="desktop-practice-driver-compare-status" role="status"></p><p id="desktop-practice-driver-computed" class="code desktop-wrap" hidden></p>`,confirmLabel:'SHA-256 확인'});
+  const input = document.getElementById('desktop-practice-driver-file');
+  const status = document.getElementById('desktop-practice-driver-compare-status');
+  const computed = document.getElementById('desktop-practice-driver-computed');
+  const active = () => session?.csrf === owner && document.getElementById(input.id) === input && !modalEl.classList.contains('hidden');
+  const reset = () => {
+    status.textContent = '';
+    computed.textContent = '';
+    computed.hidden = true;
+  };
+  input.onchange = reset;
+  let checking = false;
+  modalConfirm.onclick = async () => {
+    if(checking||!active())return;
+    reset();
+    const file = input.files?.[0];
+    if(!file||file.name.toLowerCase()!==desktopPracticeDriverName.toLowerCase()||file.size<1||file.size>desktopPracticeDriverMaxBytes){
+      status.textContent = '비어 있지 않은 4 MiB 이하의 SpaceXPractice.sys 파일을 선택해주세요.';
+      return;
+    }
+    if(!globalThis.crypto?.subtle){
+      status.textContent = '이 브라우저에서 SHA-256을 계산할 수 없습니다. HTTPS로 접속해주세요.';
+      return;
+    }
+    checking = true;
+    modalConfirm.disabled = true;
+    input.disabled = true;
+    status.textContent = '파일의 SHA-256을 계산하는 중입니다.';
+    try {
+      const buffer = await file.arrayBuffer();
+      const digest = await globalThis.crypto.subtle.digest('SHA-256',buffer);
+      if(!active()||input.files?.[0]!==file)return;
+      const sha256 = Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+      status.textContent = reference ? (sha256===reference.sha256?'SHA-256 일치':'SHA-256 불일치') : '비교 기준 미등록';
+      computed.textContent = '계산한 SHA-256 · '+sha256;
+      computed.hidden = false;
+    } catch (_) {
+      if(active())status.textContent = '파일의 SHA-256을 계산하지 못했습니다. 다시 시도해주세요.';
+    } finally {
+      checking = false;
+      if(active()){
+        input.disabled = false;
+        modalConfirm.disabled = false;
+      }
+    }
+  };
+  await promise;
+  if(document.getElementById(input.id) === input)modalBody.replaceChildren();
 }
 async function showDesktopArtifactUpload(component) {
   if(!roleIsAdmin()||!session)throw Error('관리자만 실행 파일을 등록할 수 있습니다.');
@@ -477,7 +589,7 @@ async function handleDesktopLicenseAction(event) {
   if(!action)return false;if(!roleIsAdmin())throw Error('관리자만 사용할 수 있습니다.');
   if(desktopLicenseActionPending)return true;
   const row=action==='machine-unblock'?desktopMachineRows.get(target.dataset.desktopMachine):action==='session-revoke'?desktopBootstrapSessions.get(target.dataset.id):desktopLicenseRows.get(target.dataset.id);
-  if(!['create','artifact-upload','launcher-create','baseline-upload','integrity-policy','security-operations','security-center','server-state','registration-reset','web-reset','workspace','executable-protection','packed-release','retry-panels','revoke-retry'].includes(action)&&!row)throw Error('목록을 새로고침한 후 다시 선택해주세요.');
+  if(!['create','artifact-upload','practice-driver-reference','practice-driver-compare','launcher-create','baseline-upload','integrity-policy','security-operations','security-center','server-state','registration-reset','web-reset','workspace','executable-protection','packed-release','retry-panels','revoke-retry'].includes(action)&&!row)throw Error('목록을 새로고침한 후 다시 선택해주세요.');
   const actionOwner=session?.csrf;
   desktopLicenseActionPending=true;target.disabled=true;
   try{
@@ -494,6 +606,8 @@ async function handleDesktopLicenseAction(event) {
     if(action==='baseline-upload'){await showDesktopBaselineUpload();return true;}
     if(action==='machine-unblock'){await showDesktopMachineAction(row,'unblock',session.csrf);return true;}
     if(action==='artifact-upload'){await showDesktopArtifactUpload(target.dataset.component);return true;}
+    if(action==='practice-driver-reference'){await showDesktopPracticeDriverReference();return true;}
+    if(action==='practice-driver-compare'){await showDesktopPracticeDriverComparison();return true;}
     if(action==='launcher-create'){await createDesktopLauncher();return true;}
     if(action==='session-revoke'){
       const values=await openModal({title:'A → B 실행 폐기',message:`${desktopDisplayId(row.flowId||row.id)}\n이 실행의 서버 인증을 종료합니다. 기록은 유지됩니다.`,fields:[{name:'reason',label:'폐기 사유 (3~300자)',type:'textarea',value:''}],danger:true,confirmLabel:'실행 폐기'});

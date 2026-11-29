@@ -58,6 +58,8 @@ function Load(){
   if(value.desktopDesign!==undefined){
    try{require('../devices/spacex.desktop-ui-design').Validate(value.desktopDesign);}catch(_){Invalid();}
   }
+  if(value.practiceDriverReference!==undefined&&
+     !require('./spacex.desktop-practice-driver-reference').Valid(value.practiceDriverReference))Invalid();
   if(value.deviceRegistry!==undefined)require("../devices/spacex.desktop-device-registry").Validate(value.deviceRegistry);
   if(value.deviceIdentity!==undefined)require("../devices/spacex.desktop-device-identity").Validate(value.deviceIdentity);
   require('../licensing/spacex.desktop-usage').Validate(value);
