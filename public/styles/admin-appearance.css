@@ -55,10 +55,18 @@
 :root[data-stars="hidden"] .space-sky::before,
 :root[data-stars="hidden"] .space-sky::after { display: none; }
 
-:root :is(#app,#modal,#command-palette) {
+:root body {
   cursor: var(--admin-space-pointer,var(--space-pointer,auto));
 }
-:root :is(#app,#modal,#command-palette) :is(button,summary,a[href],select,input[type="checkbox"],input[type="radio"]):not(:disabled):not([aria-disabled="true"]) {
+:root :is(#app,#modal,#command-palette) :is(button,summary,a[href],select,input:is([type="checkbox"],[type="radio"],[type="range"],[type="color"])):not(:disabled):not([aria-disabled="true"]),
+:root body > .skip-link[href],
+:root #app .desktop-member-monitor-option:has(input:enabled) {
+  cursor: var(--admin-space-action,var(--space-action,pointer));
+}
+:root :is(#app,#modal,#command-palette) input[type="file"]:not(:disabled):not([aria-disabled="true"])::file-selector-button {
+  cursor: var(--admin-space-action,var(--space-action,pointer));
+}
+:root :is(#app,#modal,#command-palette) input:not(:disabled):not([aria-disabled="true"])::-webkit-calendar-picker-indicator {
   cursor: var(--admin-space-action,var(--space-action,pointer));
 }
 :root :is(#app,#modal) input:is([type="checkbox"],[type="radio"]):is(:checked,:indeterminate) {

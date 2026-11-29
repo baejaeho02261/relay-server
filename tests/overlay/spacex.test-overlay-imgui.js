@@ -436,10 +436,14 @@ check('O has icon navigation, passive views and receipt-gated workspace interact
     '{SpaceXWorkspacePacket, SpaceXPixelPacket, SpaceXWorkspaceRailX, 196.f}',
     '{SpaceXWorkspaceCodeAndMacros, SpaceXPixelCode, SpaceXWorkspaceRailX, 234.f}',
     '{SpaceXWorkspaceSettings, SpaceXPixelSettings, SpaceXWorkspaceRailX, 474.f}',
-    '{SpaceXWorkspaceUsage, SpaceXPixelUsage, 284.f, 44.f}',
+    '{SpaceXWorkspaceColors, SpaceXPixelColors, SpaceXWorkspaceAppearanceX, 44.f}',
+    '{SpaceXWorkspaceTypography, SpaceXPixelTypography, SpaceXWorkspaceAppearanceX, 82.f}',
+    '{SpaceXWorkspaceEffects, SpaceXPixelEffects, SpaceXWorkspaceAppearanceX, 120.f}',
+    '{SpaceXWorkspaceUsage, SpaceXPixelUsage, 294.f, 44.f}',
     '{SpaceXWorkspaceGames, SpaceXPixelGames, 332.f, 44.f}',
     'static void spacex_workspace_tabs('],
-    'Evenly spaced dot icons with Usage to the left of Shooting Game');
+    'Two left icon columns and matching 38px spacing on the top right');
+  assert.match(scene,/SpaceXWorkspaceAppearanceX=86\.f/);
   const rail=tabs.slice(tabs.indexOf('static void spacex_workspace_tabs('));
   inOrder(rail,['spacex_palette_item(area,0x4800+tab.id,','v.context->overlay_tab=',
     'overlay_tab_reveal=0.f','spacex_workspace_motion(',
@@ -456,26 +460,28 @@ check('O has icon navigation, passive views and receipt-gated workspace interact
     'Localized density-aware typography and viewport-bounded pointer targets');
   const checkbox=scene.slice(scene.indexOf('static bool spacex_workspace_checkbox('),
     scene.indexOf('static const char* const SpaceXWorkspaceCuratedNames[]'));
-  inOrder(checkbox,['spacex_palette_item(row,label,interactive)','ImGuiItemStatusFlags_Checkable',
+  inOrder(checkbox,['spacex_palette_item(row,label,interactive)','checked=item.pressed?disabled:!disabled',
+    'ImGuiItemStatusFlags_Checkable',
     'motion=spacex_workspace_motion(', 'spacex_appearance_check(',
     'v.box(324.f,center-8.f,340.f,center+8.f)', 'license_glass_contour(v.draw,checkbox.Min,checkbox.Max,',
-    'PathStroke(mark,0,stroke);', 'return item.pressed;'], 'Checkbox clicks request an effect without applying it');
+    'PathStroke(mark,0,stroke);', 'return item.pressed;'], 'Checkbox clicks paint the preview in the same frame');
   assert.doesNotMatch(checkbox,/disabled=!disabled/);
 
   const settings=scene.slice(scene.indexOf('static int spacex_workspace_appearance('),
     scene.indexOf('static constexpr uint32_t SpaceXOverlayUsageStatus'));
-  assert.equal((settings.match(/spacex_workspace_checkbox\(/g)||[]).length,2);
   assert.match(scene,/ImFont\* const readable=selected==v\.context->desktop_locale_font\?selected:v\.context->bounded_font;/);
   inOrder(settings,['"Checkbox color"','"Text color"','"Language"',
+    'first_field=typography?2:0, past_last_field=typography?3:2',
     'SpaceXAppearanceLocaleCount','io.MouseWheel','SpaceXWorkspaceAppearanceAction|(selected+1)',
-    'render_selector(theme_selector','render_selector(font_selector','"Theme"','"Typeface"',
-    'return SpaceXOverlayUsageAction+1','return SpaceXOverlayUsageAction+2',
-    'spacex_workspace_appearance(v,','requested=(value+1)|(font_menu?SpaceXWorkspaceFontAction:0);'],
-    'Appearance options share fixed primitives and explicit interactions');
+    'static void spacex_workspace_settings_index(', '"Color"', '"Typeface & Language"', '"Effects"',
+    'SpaceXWorkspaceColors, SpaceXWorkspaceTypography, SpaceXWorkspaceEffects',
+    'v.context->overlay_tab=panels[i]',
+    'static int spacex_workspace_preferences(', '"Typeface"', '"Theme"',
+    'spacex_workspace_appearance(v,font_menu,','requested=(value+1)|(font_menu?SpaceXWorkspaceFontAction:0);'],
+    'Gear links to grouped preferences that retain their existing signed actions');
   assert.match(settings,/pending_field==SpaceXPreferenceCheckboxColor\+field/);
-  assert.match(settings,/pending_field==\(is_font\?SpaceXPreferenceTypeface:SpaceXPreferenceTheme\)/);
-  assert.match(settings,/v\.at\(128\.f,293\.f\),v\.at\(168\.f,293\.f\)/);
-  assert.match(settings,/v\.at\(128\.f,411\.f\),v\.at\(168\.f,411\.f\)/);
+  assert.match(settings,/pending_field==\(font_menu\?SpaceXPreferenceTypeface:SpaceXPreferenceTheme\)/);
+  assert.match(settings,/v\.at\(128\.f,177\.f\),v\.at\(168\.f,177\.f\)/);
   assert.doesNotMatch(settings,/scroll\.held|lane_top|lane_bottom/);
   const choices=scene.slice(scene.indexOf('static const char* const SpaceXWorkspaceCuratedNames[]'),
     scene.indexOf('static ImU32 spacex_workspace_theme_swatch('));
@@ -505,17 +511,21 @@ check('O has icon navigation, passive views and receipt-gated workspace interact
     'hint=leading?license_prefix_hint:license_suffix_hint','FindGlyphNoFallback(letter)','PrimRectUV(center-half,center+half,'],
     'The usage view masks a single 64-position line with read-only approved edges');
   assert.doesNotMatch(key,/Clipboard|license_form|\.hit\(|spacex_palette_item/);
-  const scroll=scene.slice(scene.indexOf('static void spacex_workspace_scroll('),
-    scene.indexOf('static int spacex_overlay_workspace('));
-  assert.match(scroll,/main_top=60\.f/);
-  inOrder(scroll,['overlay_tab_scroll[tab]', 'content.clip.Contains(io.MousePos)', 'io.MouseWheel',
-    'content.origin.y-=offset*outer.scale'], 'Viewport scrolling remains active');
-  assert.doesNotMatch(scroll,/AddRect|AddLine|spacex_palette_item/);
   const receipt=scene.slice(scene.indexOf('static void spacex_workspace_usage_receipt('),
-    scene.indexOf('static void spacex_workspace_scroll('));
+    scene.indexOf('static bool spacex_workspace_effect_disabled('));
   inOrder(receipt,['if(!c->overlay_usage_requested)return','kind==c->overlay_usage_action',
     'status==SpaceXOverlayUsageApproved','if(kind==0)spacex_flight_begin(c)',
+    'if(kind==1)c->overlay_stars_paused=!c->overlay_stars_paused',
+    'if(kind==2)c->overlay_stars_hidden=!c->overlay_stars_hidden',
     'c->overlay_usage_requested=false;'], 'Local effects require the matching approval');
+  const effects=scene.slice(scene.indexOf('static bool spacex_workspace_effect_disabled('),
+    scene.indexOf('static int spacex_overlay_workspace('));
+  inOrder(effects,['committed!=(c->overlay_usage_requested&&c->overlay_usage_action==kind)',
+    'spacex_workspace_checkbox(v,111.f','spacex_workspace_effect_disabled(c,1)',
+    'return SpaceXOverlayUsageAction+1','spacex_workspace_checkbox(v,158.f',
+    'spacex_workspace_effect_disabled(c,2)','return SpaceXOverlayUsageAction+2'],
+    'Matching pending actions preview effects while receipts settle');
+  assert.equal((effects.match(/spacex_workspace_checkbox\(/g)||[]).length,2);
   assert.match(flight,/ImGui::IsKeyDown\(ImGuiKey_Space\)/);
   assert.match(flight,/c->flight_score=ImMin\(999999u,c->flight_score\+100u\)/);
   inOrder(flight,['const bool was_flying=c->flight_lives>0;', 'if(c->flight_lives>0)return false;',
@@ -525,14 +535,16 @@ check('O has icon navigation, passive views and receipt-gated workspace interact
   assert.doesNotMatch(flight,/CreateProcess|ReadProcessMemory|SendInput|Clipboard/);
   const workspace=scene.slice(scene.indexOf('static int spacex_overlay_workspace('),
     scene.indexOf('static int32_t spacex_scene_frame('));
-  inOrder(workspace,['spacex_palette_apply_theme(c,selected,','spacex_workspace_usage_receipt(c,flags);',
-    'spacex_palette_panel(','!c->overlay_stars_hidden','spacex_workspace_tabs(v,popover,reduced_motion);',
-    'spacex_workspace_scroll(v,content,tab,popover);','ImGui::PushClipRect(content.clip.Min',
-    'spacex_workspace_settings(content,selected','spacex_workspace_usage(content,remaining,licensed_card,license_prefix_hint,license_suffix_hint)',
+  inOrder(workspace,['spacex_palette_apply_theme(c,selected,',
+    'spacex_palette_panel(','!spacex_workspace_effect_disabled(c,2)','spacex_workspace_tabs(v,popover,reduced_motion);',
+    'main_top=60.f','content.clip=v.box(85.f,main_top,354.f,main_bottom)','ImGui::PushClipRect(content.clip.Min',
+    'spacex_workspace_settings_index(content)', 'spacex_workspace_preferences(content,selected',
+    'spacex_workspace_effects(content,usage_ready,reduced_motion)',
+    'spacex_workspace_usage(content,remaining,licensed_card,license_prefix_hint,license_suffix_hint)',
     'spacex_workspace_flight(content,usage_ready','ImGui::PopClipRect();','c->overlay_usage_requested=true;'],
-    'Scroll, usage, and flight remain within the existing authorized scene');
+    'Preferences, usage, and flight remain within the existing authorized scene');
   assert.doesNotMatch(settings,/rgb_slider|color_editor|Custom color|Saving theme/i);
-  assert.match(scene,/if \(!reduced_motion && \(!workspace \|\| !c->overlay_stars_paused\)\) c->license_elapsed \+= io\.DeltaTime;/);
+  assert.match(scene,/if \(workspace\) spacex_workspace_usage_receipt\(c,flags\);\s*if \(!reduced_motion && \(!workspace \|\| !spacex_workspace_effect_disabled\(c,1\)\)\) c->license_elapsed \+= io\.DeltaTime;/);
   assert.doesNotMatch(scene,/AddImage|game_cover|game_mark/);
   assert.doesNotMatch(workspace,/spacex_palette_controls\(/);
   assert.match(b,/spacex_palette_apply_theme\(c,theme,true\);/);
