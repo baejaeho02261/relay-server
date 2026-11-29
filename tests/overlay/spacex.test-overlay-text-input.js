@@ -24,7 +24,7 @@ test('The O host uses no persistent editor or legacy text callbacks',()=>{
   assert(!create.includes('sizeof(SpaceXTextInput)'),'display-only creation must not allocate input state');
 });
 
-test('O forwards the vertical wheel and limits character input to the simulation',()=>{
+test('O forwards the vertical wheel and limits character input to command practice',()=>{
   const handler=section(renderer,'function TOverlayWindow.Handle(','function TOverlayWindow.AuthorityValid:');
   const wheel=section(handler,'    WM_MOUSEWHEEL:\n','    WM_CHAR:\n');
   assert.match(wheel,/FSessionPaused or FMinimized or FDragging or\s*not FWindowShown or not AuthorityValid/);
@@ -43,16 +43,26 @@ test('O forwards the vertical wheel and limits character input to the simulation
   assert.doesNotMatch(renderer,/ImmGetCompositionString|SetWindowsHook|GetAsyncKeyState|GetKeyboardState/);
 });
 
-test('The command practice screen is modal and advances only a local preview',()=>{
+test('Command practice admits only three fixed host actions and a separate local preview',()=>{
   const scene=read('SpaceX.ImGui/SpaceX.Bridge/SpaceX.Core/SpaceX.game_imgui_scene.h');
   const tutorial=read('SpaceX.ImGui/SpaceX.Bridge/SpaceX.Core/SpaceX.game_imgui_tutorial.h');
   const workspace=section(scene,'static int spacex_overlay_workspace(','static int32_t spacex_scene_frame(');
-  assert.match(workspace,/if\(c->overlay_tutorial_open\)\{\s*spacex_workspace_tutorial\(v\);\s*return 0;\s*\}/);
-  assert.match(workspace,/if\(tutorial_opened\)\{\s*spacex_workspace_open_tutorial\(c\);\s*spacex_workspace_tutorial\(v\);\s*return 0;\s*\}/);
+  assert.match(workspace,/if\(c->overlay_tutorial_open\)return spacex_workspace_tutorial\(v,driver_state,driver_error,\s*\(flags&SpaceXTutorialDriverGeneration\)!=0\);/);
+  assert.match(workspace,/if\(tutorial_opened\)\{\s*spacex_workspace_open_tutorial\(c\);\s*spacex_workspace_tutorial\(v,SpaceXTutorialDriverNoResult,0,false\);\s*return 0;\s*\}/);
   assert.match(tutorial,/license_hit_reset\(c,SpaceXOverlayDismissHit\)/);
   assert.match(tutorial,/strcmp\(command,"-map"\)==0\)\s*c->overlay_tutorial_elapsed=ImGui::GetIO\(\).DeltaTime;/);
   assert.match(tutorial,/strcmp\(command,"help"\)==0/);
   assert.match(tutorial,/"UI simulation"/);
+  const action=section(tutorial,'static int spacex_workspace_driver_action(','static void spacex_workspace_clear_tutorial(');
+  assert.match(action,/strcmp\(command,"status"\)==0\)return SpaceXTutorialDriverStatusAction;/);
+  assert.match(action,/strcmp\(command,"load"\)==0\)return SpaceXTutorialDriverLoadAction;/);
+  assert.match(action,/strcmp\(command,"unload"\)==0\)return SpaceXTutorialDriverUnloadAction;/);
+  assert.match(action,/return 0;/);
+  assert.match(tutorial,/Waiting for Windows/);
+  assert.match(tutorial,/overlay_tutorial_driver_generation==driver_generation/);
+  assert.match(tutorial,/overlay_tutorial_driver_generation=!driver_generation/);
+  assert.match(scene,/if\(workspace&&driver_state==SpaceXTutorialDriverError\)\{\s*driver_error=static_cast<uint32_t>\(phase\);\s*phase=0;/);
+  assert.match(scene,/phase!=0\|\|driver_state>SpaceXTutorialDriverAccepted/);
   assert.doesNotMatch(tutorial,/CreateProcess|LoadLibrary|ShellExecute|DeviceIoControl|system\(|exec\(|Clipboard|SpaceXOverlayUsageAction/);
 });
 

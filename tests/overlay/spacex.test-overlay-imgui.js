@@ -402,7 +402,7 @@ check('O receives the entitlement and shared theme only after a valid signed tra
     'if (FLicensedCard < -1) or (FLicensedCard > 17) then FLicensedCard := -1;',
     'ImGuiNewFrame(', 'if Usage.LicensePrefixReference <> 0 then',
     'SceneFlags := SceneFlags or WorkspaceLicensePrefixFlag;', 'SceneValue := Usage.LicensePrefixReference;',
-    'SceneAction := ImGuiProductScene(FContext, 0, Theme.Index, SceneFlags, SceneValue,',
+    'SceneAction := ImGuiProductScene(FContext, ScenePhase, Theme.Index, SceneFlags, SceneValue,',
     'Usage.LicenseReference, FLicensedCard, Usage.RemainingFraction)', 'ImGuiEndCanvas(',
     'if not AuthorityValid then Exit;', 'ImGuiPresent('], 'Verified entitlement and shared palette');
   assert.match(renderer, /WorkspaceSceneFlag = \$1000;/);
@@ -606,11 +606,22 @@ check('B and O use the authenticated claim theme and only a visible O edit can c
   assert.match(client,/Body\.AddPair\('themeVersion', TJSONNumber\.Create\(4\)\);/);
   assert.match(controller,/TOverlayWorker\.Create\(Context, Client, Image, Guard,\s*@Session\.DesktopStage, Session\.ThemeIndex, Session\.FontIndex\)/);
   const paint=method('procedure TOverlayWindow.Paint;', 'procedure TOverlayWindow.Resize;');
-  inOrder(paint,['Theme := FReadTheme()', 'ImGuiProductScene(FContext, 0, Theme.Index,',
+  inOrder(paint,['Theme := FReadTheme()', 'ImGuiProductScene(FContext, ScenePhase, Theme.Index,',
     'not BootstrapThemeValid(ChosenTheme) or (ChosenFont < 0)',
     'PresentResult := ImGuiPresent(FContext);', 'FRendered := (PresentResult = IMGUI_PRESENT_VISIBLE)',
     'if FRendered and FSceneRevealComplete and (SceneAction > 0) and',
     'AuthorityValid then', 'FQueueTheme(ChosenTheme, ChosenFont, ChosenAppearance);'], 'Visible edit dispatch');
+  inOrder(paint,['FPracticeDriver.Snapshot(PracticeResult)',
+    'Cardinal(Ord(PracticeResult.State) + 1) shl PracticeResultShift',
+    'ScenePhase := Integer(PracticeResult.ErrorCode)',
+    'PracticeAction := (SceneAction >= PracticeStatusAction) and (SceneAction <= PracticeUnloadAction)',
+    'if (SceneAction <> 0) and not PracticeAction',
+    'PresentResult := ImGuiPresent(FContext)',
+    'if FRendered and FSceneRevealComplete and (SceneAction > 0) and AuthorityValid',
+    'if PracticeAction then', 'FPracticeDriver.Request(',
+    'TPracticeDriverAction(SceneAction - PracticeStatusAction)', 'FPracticeReplyParity := not FPracticeReplyParity;',
+    'else if (SceneAction >= OverlayUsageGameAction)'],
+    'Fixed local practice-service actions dispatch separately after a verified visible frame');
   const worker=controller.slice(controller.indexOf('function TOverlayWorker.ProcessThemeSave('),
     controller.indexOf('function TOverlayWorker.ShouldClose:'));
   const execute=controller.slice(controller.indexOf('procedure TOverlayWorker.Execute;'));
@@ -658,6 +669,28 @@ check('B and O use the authenticated claim theme and only a visible O edit can c
     'then InvalidResponse;', 'ClearThemeRequest;',
     'on E: EConnectTransport do', 'if not Retryable then ClearThemeRequest;'],
     'An uncertain transport result preserves the exact signed request for an idempotent retry');
+});
+
+check('The practice service validates the local registration and pinned image before using SCM',()=>{
+  const practice=read('SpaceX.Source/SpaceX.Overlay/SpaceX.Overlay.PracticeDriver.pas');
+  assert.match(practice,/PracticeServiceName = 'SpaceXPractice';/);
+  assert.match(practice,/PracticePinValue = 'ExpectedSha256';/);
+  assert.match(practice,/Config\^\.dwServiceType <> SERVICE_KERNEL_DRIVER/);
+  assert.match(practice,/Config\^\.dwStartType <> SERVICE_DEMAND_START/);
+  assert.match(practice,/Kind <> REG_BINARY\) or \(Bytes <> SizeOf\(Pin\)/);
+  inOrder(practice,['GetFinalPathNameByHandleW(FileHandle', 'ReadFile(FileHandle',
+    'Digest := DeviceSHA256(Data)', 'CompareMem(@Digest[0], @Pin[0], SizeOf(Pin))'],
+    'Compare the approved SHA-256 from an already verified handle');
+  const perform=practice.slice(practice.indexOf('function RunPracticeAction('),
+    practice.indexOf('procedure TPracticeDriverSession.Complete('));
+  inOrder(perform,['OpenSCManager(nil, nil, SC_MANAGER_CONNECT)',
+    'OpenService(Manager, PWideChar(PracticeServiceName), Access)',
+    'CheckPracticeServiceConfig(Service, Path)', 'ReadPracticePin(Pin)',
+    'CreateFileW(PWideChar(Path), GENERIC_READ, FILE_SHARE_READ', 'FILE_FLAG_OPEN_REPARSE_POINT',
+    'CheckPracticeImage(FileHandle, Path, Pin)', 'ApplyPracticeAction(Service, Action)',
+    'CloseHandle(FileHandle)'], 'Local fixed service requests never use an unchecked image');
+  assert.match(practice,/TThread\.CreateAnonymousThread\([\s\S]*?RunPracticeAction\(Action\)/);
+  assert.doesNotMatch(practice,/CreateProcess|ShellExecute|CreateService\(|ChangeServiceConfig|DeviceIoControl|LoadLibrary/);
 });
 
 check('Existing worker product authorization still rejects denied, stale and mismatched grants',()=>{
