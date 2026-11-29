@@ -167,22 +167,25 @@ check('The loader softens the Earth and draws an animated arc in the current the
       and loader_arc.count('color&~IM_COL32_A_MASK') == 2
       and not any(token in license_scene+license_art for token in
           ['cozy_rocket_', 'license_white_hole', 'license_tower(', 'Starting shortly', 'Open O']))
-check('Stage text is driven by worker milestones and pending progress excludes completion',
-      all(token in loader for token in ['Checking license', 'Verifying session',
-          'Preparing transfer', 'Downloading workspace', 'Verifying download', 'Preparing workspace'])
+check('Preparing, ready, renewal, and transfer use one caption and non-regressing incomplete progress',
+      'const bool modern=phase>=LicenseRocketPhase;' in loader
+      and 'const float target=ready||transfer?.99f:ImClamp(progress,0.f,.99f);' in loader
+      and 'const float advanced=ImMin(target,previous+dt*1.85f);' in loader
+      and 'c->scene_run_progress=complete?1.f:modern?ImMax(previous,advanced):advanced;' in loader
+      and loader.index('license_loader_arc(v,layout,c->scene_run_progress);')
+      < loader.index('if(modern){') < loader.index('license_loader_text(v,layout,"Preparing workspace",')
+      < loader.index('license_loading_stage(progress)')
       and all(f'if(progress<{threshold}f)return {index};' in loader_stage
-              for index, threshold in enumerate(['.12', '.40', '.60', '.89', '.93']))
-      and 'verified||transfer?1.f:' in loader
-      and 'ImMin(ImClamp(progress,0.f,.99f),c->scene_run_progress+dt*1.85f);' in loader
-      and 'license_loading_stage(progress)' in loader
-      and 'license_loader_text(v,layout,labels[stage]' in loader)
-check('Ready is passive and emits readiness only after the completion mark is fully animated',
-      loader.index('c->license_ready_blend=ImMin(1.f,') < loader.index('license_completion_mark(v,layout,reveal);')
-      < loader.index('if(phase==LicenseRocketPhase&&reveal>=1.f)')
+              for index, threshold in enumerate(['.12', '.40', '.60', '.89', '.93'])))
+check('The passive frame gates and the confirmed completion mark remain distinct',
+      'const bool complete=phase==LicenseTransferredPhase||phase==3;' in loader
+      and loader.index('c->license_ready_blend=ImMin(1.f,') < loader.index('if(c->license_ready_blend>=1.f)')
       < loader.index('v.actions|=LicenseRocketReadyAction;')
-      and 'if(transfer&&reveal>=1.f)v.actions|=LicenseDepartureMessageAction;' in loader
-      and '(phase==LicenseTransferredPhase||phase==3)&&reveal>=1.f' in loader
-      and all(token in loader for token in ['"Ready"', '"Complete"'])
+      < loader.index('if(transfer)v.actions|=LicenseDepartureMessageAction;')
+      < loader.index('if(complete)v.actions|=SpaceXProgressCompleteAction;')
+      < loader.index('}else c->license_ready_blend=0.f;')
+      < loader.index('if(complete){') < loader.index('license_completion_mark(v,layout,reveal);')
+      < loader.index('license_loader_text(v,layout,"Complete",')
       and not any(token in license_scene for token in ['"Opening workspace"', 'LicenseRocketHit',
           'LicenseRocketLaunchAction', 'license_completion_control', 'prior_ready']))
 check('Only definitive key rejection silently reopens the same B without a timer',

@@ -140,7 +140,8 @@ test('Earth opens the masked editor, animates the native map, and clears the pas
   assert.equal(screen.getAttribute('aria-busy'),'true');
   const scanning=frame(1310);
   assert.ok(scanning.filter(([name])=>name==='lineTo').length>masked.filter(([name])=>name==='lineTo').length);
-  assert.ok(!scanning.some(([name])=>name==='ellipse'),'a scan alone cannot enter the black hole');
+  const coreIndex=operations=>operations.findLastIndex(([name,x,y,size])=>name==='arc'&&x===600&&y===350&&size>8&&size<28);
+  assert.equal(coreIndex(scanning),-1,'a scan alone cannot enter the black hole');
   orbitControl.reject();
   assert.equal(password.readOnly,false);
   assert.equal(screen.getAttribute('aria-busy'),null);
@@ -156,7 +157,16 @@ test('Earth opens the masked editor, animates the native map, and clears the pas
   timers.shift().callback();
   await Promise.resolve();
   assert.equal(timers[0].ms,580);
-  assert.ok(frame(2210).some(([name])=>name==='ellipse'),'black hole follows the authenticated scan');
+  const collapse=frame(2210);
+  const horizon=coreIndex(collapse);
+  assert.ok(horizon>=0,'black hole follows the authenticated scan');
+  assert.deepEqual(collapse.slice(horizon-3,horizon).map(([name,value])=>[name,value]),
+    [['globalAlpha',1],['fillStyle','#000'],['beginPath',undefined]],'event horizon is an opaque black body');
+  const arms=collapse.slice(horizon+1);
+  assert.equal(arms.filter(([name])=>name==='moveTo').length,3);
+  assert.equal(arms.filter(([name])=>name==='lineTo').length,3*24);
+  assert.equal(arms.filter(([name])=>name==='stroke').length,3);
+  assert.ok(!collapse.some(([name])=>name==='ellipse'),'the accretion arms contain no elliptical orbits');
   timers.shift().callback();
   await accepted;
   w.setTimeout=realSetTimeout;

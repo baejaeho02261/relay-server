@@ -451,12 +451,21 @@ check('O has icon navigation, passive views and receipt-gated workspace interact
   for(const icon of ['Colors','Typography','Effects'])
     assert.ok(pixels.includes(`{20, 18, SpaceXDot${icon},`),`${icon} uses the shared icon proportions`);
   const rail=tabs.slice(tabs.indexOf('static void spacex_workspace_tabs('));
-  inOrder(rail,['spacex_palette_item(area,0x4800+tab.id,','v.context->overlay_tab=',
+  inOrder(rail,['if(tab.x==SpaceXWorkspaceAppearanceX&&reveal<1.f)continue;',
+    'spacex_palette_item(area,0x4800+tab.id,','v.context->overlay_tab=',
     'overlay_tab_reveal=0.f','spacex_workspace_motion(',
-    'spacex_workspace_pixel_icon(v.draw,tab.icon,v.at(tab.x,tab.y)',
+    'ImLerp(SpaceXWorkspaceRailX,tab.x,reveal)',
+    'spacex_workspace_pixel_icon(v.draw,tab.icon,v.at(x,tab.y)',
     'const bool top=tab.id==SpaceXWorkspaceUsage||tab.id==SpaceXWorkspaceGames',
-    'top?v.at(tab.x-half_length,tab.y+13.f)', 'top?v.at(tab.x+half_length,tab.y+13.f)'],
+    'top?v.at(x-half_length,tab.y+13.f)', 'top?v.at(x+half_length,tab.y+13.f)'],
     'Animated selection underline for both top buttons');
+  const brand=tabs.slice(tabs.indexOf('static float spacex_workspace_brand('),
+    tabs.indexOf('static void spacex_workspace_tabs('));
+  inOrder(brand,['center=190.f,y=44.f','spacex_palette_item(area,0x48fe,','overlay_appearance_collapsed=!c->overlay_appearance_collapsed',
+    'delta/.24f','"SpaceX"','v.draw->AddLine(','spacex_workspace_content(',
+    'left=ImLerp(77.f,109.f,reveal),right=ImLerp(346.f,352.f,reveal)',
+    'content.scale=v.scale*ratio','content.clip=content.box(page_left,page_top,page_right,page_bottom)'],
+    'The wordmark controls the secondary rail and a shared content transform');
   assert.doesNotMatch(rail,/separator|AddImage|AddRect|v\.text\(|SetTooltip|PushFont/);
   assert.doesNotMatch(scene,/SpaceXWorkspaceProfile|spacex_workspace_profile\(/);
 
@@ -523,18 +532,19 @@ check('O has icon navigation, passive views and receipt-gated workspace interact
   assert.doesNotMatch(key,/Clipboard|license_form|\.hit\(|spacex_palette_item/);
   const receipt=scene.slice(scene.indexOf('static void spacex_workspace_usage_receipt('),
     scene.indexOf('static bool spacex_workspace_effect_disabled('));
-  inOrder(receipt,['if(!c->overlay_usage_requested)return','kind==c->overlay_usage_action',
-    'status==SpaceXOverlayUsageApproved','if(kind==0)spacex_flight_begin(c)',
-    'if(kind==1)c->overlay_stars_paused=!c->overlay_stars_paused',
-    'if(kind==2)c->overlay_stars_hidden=!c->overlay_stars_hidden',
-    'c->overlay_usage_requested=false;'], 'Local effects require the matching approval');
+  inOrder(receipt,['if(!c->overlay_usage_requested)return','kind==requested&&status==SpaceXOverlayUsagePending',
+    'kind==requested&&status==SpaceXOverlayUsageApproved','if(!requested)spacex_flight_begin(c)',
+    'c->overlay_effects_confirmed^=requested','c->overlay_effects_preview&~requested',
+    '(c->overlay_effects_confirmed&requested)','c->overlay_usage_requested=false;'],
+    'Only a matching receipt commits an effect or starts a flight, with rollback on denial');
   const effects=scene.slice(scene.indexOf('static bool spacex_workspace_effect_disabled('),
     scene.indexOf('static int spacex_overlay_workspace('));
-  inOrder(effects,['committed!=(c->overlay_usage_requested&&c->overlay_usage_action==kind)',
-    'spacex_workspace_checkbox(v,111.f','spacex_workspace_effect_disabled(c,1)',
-    'return SpaceXOverlayUsageAction+1','spacex_workspace_checkbox(v,158.f',
-    'spacex_workspace_effect_disabled(c,2)','return SpaceXOverlayUsageAction+2'],
-    'Matching pending actions preview effects while receipts settle');
+  inOrder(effects,['(c->overlay_effects_preview&kind)!=0','v.interactive&&effects_available',
+    'spacex_workspace_checkbox(v,111.f','spacex_workspace_effect_disabled(c,SpaceXWorkspaceAnimationsEffect)',
+    'c->overlay_effects_preview^=SpaceXWorkspaceAnimationsEffect','spacex_workspace_checkbox(v,158.f',
+    'spacex_workspace_effect_disabled(c,SpaceXWorkspaceBackgroundStarsEffect)',
+    'c->overlay_effects_preview^=SpaceXWorkspaceBackgroundStarsEffect'],
+    'Both effects can preview while receipts settle');
   assert.equal((effects.match(/spacex_workspace_checkbox\(/g)||[]).length,2);
   inOrder(properties,['"This session only"','SpaceXWorkspaceTabHints','SpaceXWorkspaceInstantTabs',
     'SpaceXWorkspaceSteadyFlightStars','SpaceXWorkspaceCalmerFlightShield',
@@ -550,16 +560,20 @@ check('O has icon navigation, passive views and receipt-gated workspace interact
   const workspace=scene.slice(scene.indexOf('static int spacex_overlay_workspace('),
     scene.indexOf('static int32_t spacex_scene_frame('));
   inOrder(workspace,['spacex_palette_apply_theme(c,selected,',
-    'spacex_palette_panel(','!spacex_workspace_effect_disabled(c,2)','spacex_workspace_tabs(v,popover,reduced_motion);',
-    'main_top=60.f','content.clip=v.box(85.f,main_top,354.f,main_bottom)','ImGui::PushClipRect(content.clip.Min',
+    'spacex_palette_panel(','!spacex_workspace_effect_disabled(c,2)','spacex_workspace_brand(v,popover,reduced_motion)',
+    'spacex_workspace_tabs(v,popover,reduced_motion,reveal);','spacex_workspace_content(v,reveal)',
+    'ImGui::PushClipRect(content.clip.Min',
     'spacex_workspace_settings_index(content)', 'spacex_workspace_preferences(content,selected',
-    'spacex_workspace_effects(content,usage_ready,reduced_motion)',
+    'spacex_workspace_effects(content,effects_available,reduced_motion)',
     'spacex_workspace_properties(content)',
     'spacex_workspace_usage(content,remaining,licensed_card,license_prefix_hint,license_suffix_hint)',
     'spacex_workspace_flight(content,usage_ready','ImGui::PopClipRect();','c->overlay_usage_requested=true;'],
     'Preferences, usage, and flight remain within the existing authorized scene');
   assert.doesNotMatch(settings,/rgb_slider|color_editor|Custom color|Saving theme/i);
-  assert.match(scene,/if \(workspace\) spacex_workspace_usage_receipt\(c,flags\);\s*if \(!reduced_motion && \(!workspace \|\| !spacex_workspace_effect_disabled\(c,1\)\)\) c->license_elapsed \+= io\.DeltaTime;/);
+  inOrder(scene,['spacex_workspace_usage_receipt(c,flags);',
+    'if(run_progress<=0.f)c->overlay_effects_preview=c->overlay_effects_confirmed;',
+    'if (!reduced_motion && (!workspace || !spacex_workspace_effect_disabled(c,1))) c->license_elapsed += io.DeltaTime;'],
+    'Unavailable usage discards preview scope before drawing');
   assert.doesNotMatch(scene,/AddImage|game_cover|game_mark/);
   assert.doesNotMatch(workspace,/spacex_palette_controls\(/);
   assert.match(b,/spacex_palette_apply_theme\(c,theme,true\);/);
@@ -606,9 +620,14 @@ check('B and O use the authenticated claim theme and only a visible O edit can c
   assert.equal((execute.match(/ProcessThemeSave\(ThemeWriteBudgetMs\)/g)||[]).length,1);
   const queueTheme=controller.slice(controller.indexOf('procedure TOverlayWorker.QueueTheme('),
     controller.indexOf('function TOverlayWorker.ReadTheme:'));
-  inOrder(queueTheme,['FTheme.Status := otsPending;', 'FThemeWakePending := True;', 'TMonitor.Pulse(FLock);'],
+  inOrder(queueTheme,['FTheme.Status := otsPending;', 'FWorkspaceWakePending := True;', 'TMonitor.Pulse(FLock);'],
     'A preference immediately wakes the idle worker after publishing the pending snapshot');
-  assert.match(execute,/if not Terminated and not FThemeWakePending then TMonitor\.Wait\(FLock, 100\);\s*FThemeWakePending := False;/);
+  const queueUsage=controller.slice(controller.indexOf('procedure TOverlayWorker.QueueUsage('),
+    controller.indexOf('function TOverlayWorker.ProcessUsage('));
+  inOrder(queueUsage,['if FUsage.Status = ousPending then Exit;', 'FUsage.Status := ousPending;',
+    'FWorkspaceWakePending := True;', 'TMonitor.Pulse(FLock);'],
+    'A single pending usage request wakes the same workspace worker');
+  assert.match(execute,/if not Terminated and not FWorkspaceWakePending then TMonitor\.Wait\(FLock, 100\);\s*FWorkspaceWakePending := False;/);
   assert.match(worker,/FDeadline - At < RenewalReserve \+ ThemeMinimumWriteMs/);
   assert.match(worker,/WriteDeadline := At \+ WriteBudget/);
   assert.doesNotMatch(worker,/NextCheck/);

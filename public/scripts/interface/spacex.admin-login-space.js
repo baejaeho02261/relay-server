@@ -432,22 +432,53 @@
     }
   }
 
-  function drawBlackHole(progress) {
-    const horizon = radius * (.02 + .16 * ease(clamp(progress * 2)));
-    const fade = Math.sin(progress * Math.PI) ** .68;
-    ctx.fillStyle = '#000';
-    ctx.globalAlpha = fade;
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, horizon, 0, tau);
-    ctx.fill();
-    ctx.strokeStyle = starInk;
-    for (let index = 0; index < 4; index++) {
-      const ring = horizon + radius * index * .086 * (1 - progress);
-      ctx.globalAlpha = fade * (.62 - index * .12);
-      ctx.lineWidth = Math.max(.8, radius * (.009 - index * .0016));
+  function absorptionPoint({x, y}, pull) {
+    const eased = pull * (.65 + .35 * pull);
+    const angle = 4.55 * eased;
+    const distance = radius * (1 - eased) ** 2;
+    const cosine = Math.cos(angle), sine = Math.sin(angle);
+    return [centerX + (x * cosine - y * sine) * distance,
+      centerY + (x * sine + y * cosine) * distance];
+  }
+
+  function drawBlackHole(progress, count) {
+    if (progress >= 1) return;
+    // Match B's dark event horizon and three open accretion arms.
+    const signal = '#aabcd6';
+    const envelope = Math.sin(Math.PI * progress);
+    const opacity = Math.min(1, envelope * 2.8);
+    const core = radius * (.055 + .12 * progress);
+    ctx.strokeStyle = signal;
+    ctx.lineWidth = Math.max(.7, radius / 140);
+    for (let index = 0; index < Math.min(count, maskPoints.length, 42); index++) {
+      const delay = .26 * seed(301 + index);
+      const pull = clamp((progress - delay) / (1 - delay));
+      const strength = envelope * (1 - pull) * (.55 + .45 * seed(781 + index));
+      const head = absorptionPoint(maskPoints[index], pull);
+      const tail = absorptionPoint(maskPoints[index], Math.max(0, pull - .065));
+      ctx.globalAlpha = strength;
       ctx.beginPath();
-      ctx.ellipse(centerX, centerY, ring, ring * (.49 + .08 * index),
-        progress * 3.8 + index * .96, index * .9, tau - .45 + index * .9);
+      ctx.moveTo(...tail);
+      ctx.lineTo(...head);
+      ctx.stroke();
+      dot(...head, (.8 + .8 * (1 - pull)) * Math.max(.7, radius / 140), strength);
+    }
+    dot(centerX, centerY, core, opacity, '#000');
+    ctx.lineWidth = Math.max(1, radius / 140);
+    for (let arm = 0; arm < 3; arm++) {
+      const angle = arm * tau / 3 + 5 * progress;
+      const extent = radius * (.35 - .15 * progress + .016 * arm);
+      ctx.globalAlpha = opacity * (.86 - .12 * arm);
+      ctx.beginPath();
+      for (let index = 0; index <= 24; index++) {
+        const t = index / 24;
+        const theta = angle + 1.85 * t;
+        const distance = extent + (1.14 * core - extent) * t;
+        const x = centerX + Math.cos(theta) * distance;
+        const y = centerY + Math.sin(theta) * distance;
+        if (index === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
       ctx.stroke();
     }
   }
@@ -483,7 +514,7 @@
     }
     drawMask(count, longitude, collapse);
     if (scan > 0 && !reducedMotion?.matches) drawScan(positions, scan);
-    if (collapse > 0) drawBlackHole(collapse);
+    if (collapse > 0) drawBlackHole(collapse, count);
   }
 
   function requestFrame() {
